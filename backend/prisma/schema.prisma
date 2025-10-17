@@ -1,0 +1,130 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  password  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  transactions Transaction[]
+  categories   Category[]
+  accounts     Account[]
+  attachments  Attachment[]
+  history      History[]
+
+  @@map("users")
+}
+
+model Transaction {
+  id          String   @id @default(cuid())
+  amount      Float
+  description String
+  type        String   // income, expense, transfer
+  date        DateTime
+  tags        String?  // JSON string array
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id])
+  accountId  String
+  account    Account  @relation(fields: [accountId], references: [id])
+
+  attachments Attachment[]
+
+  @@map("transactions")
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  type        String   // income, expense
+  parentId    String?
+  color       String?
+  icon        String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  userId     String
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent     Category?    @relation("CategoryHierarchy", fields: [parentId], references: [id])
+  children   Category[]   @relation("CategoryHierarchy")
+  transactions Transaction[]
+
+  @@map("categories")
+}
+
+model Account {
+  id          String   @id @default(cuid())
+  name        String
+  type        String   // cash, card, bank, savings, investment, crypto, other
+  balance     Float    @default(0)
+  currency    String   @default("RUB")
+  description String?
+  color       String?
+  icon        String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  userId       String
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@map("accounts")
+}
+
+
+model Attachment {
+  id          String   @id @default(cuid())
+  filename    String
+  originalName String
+  mimeType    String
+  size        Int
+  path        String
+  category    String   @default("receipt")
+  createdAt   DateTime @default(now())
+
+  // Relations
+  userId       String
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactionId String?
+  transaction   Transaction? @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  @@map("attachments")
+}
+
+model History {
+  id        String   @id @default(cuid())
+  type      String   // auth:login, transaction:create, etc.
+  title     String
+  details   String?
+  meta      String?  // JSON string
+  createdAt DateTime @default(now())
+
+  // Relations
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("history")
+}
