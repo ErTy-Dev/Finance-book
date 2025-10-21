@@ -34,6 +34,7 @@ interface TransactionFilterState {
 const defaultFilters: TransactionFilters = {
   type: 'all',
   dateRange: 'month',
+  amountRange: 'all',
   sortBy: 'date',
   sortOrder: 'desc',
   page: 1,

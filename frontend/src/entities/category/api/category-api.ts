@@ -24,11 +24,13 @@ export const categoryApi = {
   },
 
   // Получить категорию по ID
-  getCategory: (id: string) => {
-    const queryKey = [...queryKeys.categories.detail(id)];
+  getCategory: (id: string | null) => {
+    const queryKey = [...queryKeys.categories.detail(id || '')];
     return QueryFactory.createQuery<Category>(
       queryKey,
-      `/categories/${id}`
+      `/categories/${id}`,
+      undefined,
+      {enabled: !!id}
     )();
   },
 
@@ -42,14 +44,6 @@ export const categoryApi = {
     )();
   },
 
-  // Получить дочерние категории
-  getChildCategories: (parentId: string) => {
-    const queryKey = [...queryKeys.categories.list(parentId)];
-    return QueryFactory.createQuery<Category[]>(
-      queryKey,
-      `/categories/${parentId}/children`
-    )();
-  },
 
   // Создать категорию
   createCategory: () => {

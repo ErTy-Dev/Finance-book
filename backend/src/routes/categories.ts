@@ -20,7 +20,11 @@ router.get('/', authenticateToken, async (req: AuthenticatedRequest, res, next) 
       where,
       include: {
         parent: true,
-        children: true,
+        children: {
+          select: {
+            id: true,
+          }
+        },
         _count: {
           select: {
             transactions: true
@@ -42,6 +46,7 @@ router.get('/', authenticateToken, async (req: AuthenticatedRequest, res, next) 
     next(error);
   }
 });
+
 
 // Get category by ID
 router.get('/:id', authenticateToken, async (req: AuthenticatedRequest, res, next) => {

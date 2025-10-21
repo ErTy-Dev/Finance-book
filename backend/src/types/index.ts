@@ -132,6 +132,7 @@ export interface TransactionQueryParams {
   amountMin?: string;
   amountMax?: string;
   search?: string;
+  tags?: string | string[];
 }
 
 // Prisma where clause types

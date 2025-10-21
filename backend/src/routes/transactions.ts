@@ -33,22 +33,35 @@ router.get('/', authenticateToken, async (req: AuthenticatedRequest, res, next):
       dateFrom,
       dateTo,
       categoryId,
-      categoryIds,
       accountId,
-      accountIds,
       amountMin,
       amountMax,
-      search
+      search,
     } = req.query as TransactionQueryParams;
+
+    // Логируем параметры для отладки
+    console.log('🔍 Transaction filters:', {
+      dateFrom,
+      dateTo,
+      type,
+      categoryId,
+      accountId,
+      search
+    });
+
+    // Парсим массивы из query параметров (Express парсит массивы как 'key[]': value)
+    const parsedCategoryIds = req.query['categoryIds[]'] ? 
+      (Array.isArray(req.query['categoryIds[]']) ? req.query['categoryIds[]'] : [req.query['categoryIds[]']]) : 
+      undefined;
+    const parsedAccountIds = req.query['accountIds[]'] ? 
+      (Array.isArray(req.query['accountIds[]']) ? req.query['accountIds[]'] : [req.query['accountIds[]']]) : 
+      undefined;
+    const parsedTags = req.query['tags[]'] ? 
+      (Array.isArray(req.query['tags[]']) ? req.query['tags[]'] : [req.query['tags[]']]) : 
+      undefined;
 
     const skip = (Number(page) - 1) * Number(limit);
     const take = Number(limit);
-
-    console.log('🔍 Transaction filters:', {
-      page, limit, sortBy, sortOrder, type, dateFrom, dateTo,
-      categoryId, categoryIds, accountId, accountIds,
-      amountMin, amountMax, search
-    });
 
     // Build where clause
     const where: Record<string, unknown> = {
@@ -60,38 +73,79 @@ router.get('/', authenticateToken, async (req: AuthenticatedRequest, res, next):
     // Категории
     if (categoryId) {
       where.categoryId = categoryId;
-    } else if (categoryIds) {
-      const categoryIdsArray = Array.isArray(categoryIds) ? categoryIds : [categoryIds];
-      where.categoryId = { in: categoryIdsArray };
+    } else if (parsedCategoryIds && parsedCategoryIds.length > 0) {
+      where.categoryId = { in: parsedCategoryIds };
     }
     
     // Счета
     if (accountId) {
       where.accountId = accountId;
-    } else if (accountIds) {
-      const accountIdsArray = Array.isArray(accountIds) ? accountIds : [accountIds];
-      where.accountId = { in: accountIdsArray };
+    } else if (parsedAccountIds && parsedAccountIds.length > 0) {
+      where.accountId = { in: parsedAccountIds };
     }
-    if (amountMin !== undefined) where.amount = { gte: Number(amountMin) };
-    if (amountMax !== undefined) where.amount = { lte: Number(amountMax) };
+
+    // Обработка диапазона сумм
+    if (amountMin !== undefined || amountMax !== undefined) {
+      const amountFilter: Record<string, number> = {};
+      if (amountMin !== undefined) amountFilter.gte = Number(amountMin);
+      if (amountMax !== undefined) amountFilter.lte = Number(amountMax);
+      where.amount = amountFilter;
+    }
+
     if (dateFrom || dateTo) {
       const dateFilter: Record<string, Date> = {};
-      if (dateFrom) dateFilter.gte = new Date(dateFrom as string);
-      if (dateTo) dateFilter.lte = new Date(dateTo as string);
+      if (dateFrom) {
+        // Для dateFrom используем начало дня
+        const fromDate = new Date(dateFrom as string);
+        fromDate.setHours(0, 0, 0, 0);
+        dateFilter.gte = fromDate;
+        console.log('📅 DateFrom filter:', fromDate.toISOString());
+      }
+      if (dateTo) {
+        // Для dateTo используем конец дня
+        const toDate = new Date(dateTo as string);
+        toDate.setHours(23, 59, 59, 999);
+        dateFilter.lte = toDate;
+        console.log('📅 DateTo filter:', toDate.toISOString());
+      }
       where.date = dateFilter;
+      console.log('📅 Final date filter:', dateFilter);
     }
+
     if (search) {
       where.description = {
         contains: search.toLowerCase()
       };
+    }
+    
+    // Обработка тегов
+    if (parsedTags && parsedTags.length > 0) {
+      // Для SQLite используем OR условия для поиска каждого тега
+      if (parsedTags.length === 1) {
+        where.tags = {
+          contains: `"${parsedTags[0]}"`
+        };
+      } else {
+        // Для множественных тегов используем OR с правильной структурой
+        // Убираем userId из основного where, так как он будет в каждом OR условии
+        delete where.userId;
+        where.AND = [
+          { userId },
+          {
+            OR: parsedTags.map(tag => ({
+              tags: {
+                contains: `"${tag}"`
+              }
+            }))
+          }
+        ];
+      }
     }
 
     // Build orderBy clause
     const orderBy: TransactionOrderBy = {};
     orderBy[sortBy] = sortOrder as 'asc' | 'desc';
 
-    console.log('📋 Final where clause:', JSON.stringify(where, null, 2));
-    console.log('📋 Final orderBy clause:', JSON.stringify(orderBy, null, 2));
 
     const [transactions, total] = await Promise.all([
       prisma.transaction.findMany({

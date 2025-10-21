@@ -62,6 +62,9 @@ const TransactionFormComponent = ({
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(
     initialData?.date ? new Date(initialData.date) : new Date()
   );
+  const [selectedTime, setSelectedTime] = useState<string>(
+    initialData?.date ? new Date(initialData.date).toTimeString().slice(0, 5) : new Date().toTimeString().slice(0, 5)
+  );
   const [tags, setTags] = useState<string[]>(initialData?.tags || []);
   const [newTag, setNewTag] = useState('');
   
@@ -89,9 +92,18 @@ const TransactionFormComponent = ({
   const transactionType = watch('type');
 
   const handleFormSubmit = (data: TransactionFormSchema) => {
+    // Объединяем дату и время
+    let finalDate = data.date;
+    if (selectedDate) {
+      const [hours, minutes] = selectedTime.split(':').map(Number);
+      const dateWithTime = new Date(selectedDate);
+      dateWithTime.setHours(hours, minutes, 0, 0);
+      finalDate = dateWithTime.toISOString();
+    }
+    
     onSubmit({
       ...data,
-      date: selectedDate?.toISOString().split('T')[0] || data.date,
+      date: finalDate,
       tags,
     });
   };
@@ -158,7 +170,6 @@ const TransactionFormComponent = ({
               type="number"
               step="1"
               placeholder="0.00"
-              min="0.01"
               onKeyDown={(e) => {
                 // Блокируем ввод знака минус
                 if (e.key === '-' || e.key === 'e' || e.key === 'E') {
@@ -266,30 +277,47 @@ const TransactionFormComponent = ({
             )}
           </div>
 
-          {/* Дата */}
+          {/* Дата и время */}
           <div className="space-y-2">
-            <Label>Дата операции</Label>
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
-                  className={cn(
-                    "w-full justify-start text-left font-normal",
-                    !selectedDate && "text-muted-foreground"
-                  )}
-                >
-                  <CalendarIcon className="mr-2 h-4 w-4" />
-                  {selectedDate ? format(selectedDate, "PPP", { locale: ru }) : "Выберите дату"}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0">
-                <Calendar
-                  mode="single"
-                  selected={selectedDate}
-                  onSelect={setSelectedDate}
+            <Label>Дата и время операции</Label>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Дата */}
+              <div className="space-y-2">
+                <Label className="text-sm text-muted-foreground">Дата</Label>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      className={cn(
+                        "w-full justify-start text-left font-normal",
+                        !selectedDate && "text-muted-foreground"
+                      )}
+                    >
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {selectedDate ? format(selectedDate, "PPP", { locale: ru }) : "Выберите дату"}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0">
+                    <Calendar
+                      mode="single"
+                      selected={selectedDate}
+                      onSelect={setSelectedDate}
+                    />
+                  </PopoverContent>
+                </Popover>
+              </div>
+              
+              {/* Время */}
+              <div className="space-y-2">
+                <Label className="text-sm text-muted-foreground">Время</Label>
+                <Input
+                  type="time"
+                  value={selectedTime}
+                  onChange={(e) => setSelectedTime(e.target.value)}
+                  className="w-full"
                 />
-              </PopoverContent>
-            </Popover>
+              </div>
+            </div>
           </div>
 
           {/* Теги */}

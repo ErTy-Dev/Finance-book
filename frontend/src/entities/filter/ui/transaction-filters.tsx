@@ -40,7 +40,7 @@ export const TransactionFiltersComponent = ({
   accounts = [],
   tags = [],
 }: TransactionFiltersProps) => {
-  const [isExpanded, setIsExpanded] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(true);
   // Локальные состояния убраны — всё храним в filters (store)
   const [presetName, setPresetName] = useState('');
   // Для добавления тега используем неконтролируемый input через ref
@@ -49,6 +49,17 @@ export const TransactionFiltersComponent = ({
   const handleDateRangeChange = (range: string) => {
     if (range === 'custom') {
       onFiltersChange({ ...filters, dateRange: 'custom' });
+      return;
+    }
+
+    if (range === 'date') {
+      // Для конкретной даты очищаем диапазон и показываем выбор даты
+      onFiltersChange({ 
+        ...filters, 
+        dateRange: 'date',
+        dateFrom: undefined,
+        dateTo: undefined
+      });
       return;
     }
 
@@ -70,11 +81,21 @@ export const TransactionFiltersComponent = ({
       return;
     }
 
+    if (range === 'all') {
+      onFiltersChange({ 
+        ...filters, 
+        amountRange: 'all',
+        amountMin: undefined,
+        amountMax: undefined
+      });
+      return;
+    }
+
     const amountRange = AMOUNT_RANGES[range];
     if (amountRange) {
       const newFilters = {
         ...filters,
-        amountRange: range as 'small' | 'medium' | 'large' | 'custom',
+        amountRange: range as 'all' | 'small' | 'medium' | 'large' | 'very_large' | 'custom',
         amountMin: amountRange.min,
         amountMax: amountRange.max === Infinity ? undefined : amountRange.max,
       };
@@ -198,7 +219,7 @@ export const TransactionFiltersComponent = ({
             </div>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="flex flex-wrap gap-4">
             {/* Тип операции */}
             <div className="space-y-2">
               <Label>Тип операции</Label>
@@ -234,6 +255,7 @@ export const TransactionFiltersComponent = ({
                   <SelectItem value="month">Месяц</SelectItem>
                   <SelectItem value="quarter">Квартал</SelectItem>
                   <SelectItem value="year">Год</SelectItem>
+                  <SelectItem value="date">Конкретная дата</SelectItem>
                   <SelectItem value="custom">Произвольный</SelectItem>
                 </SelectContent>
               </Select>
@@ -261,6 +283,49 @@ export const TransactionFiltersComponent = ({
             </div>
           </div>
 
+          {/* Конкретная дата */}
+          {filters.dateRange === 'date' && (
+            <div className="space-y-2">
+              <Label>Выберите дату</Label>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className={cn(
+                      "w-full justify-start text-left font-normal",
+                      !filters.dateFrom && "text-muted-foreground"
+                    )}
+                  >
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    {filters.dateFrom ? format(new Date(filters.dateFrom + 'T00:00:00'), "PPP", { locale: ru }) : "Выберите дату"}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0">
+                  <Calendar
+                    mode="single"
+                    selected={filters.dateFrom ? new Date(filters.dateFrom + 'T00:00:00') : undefined}
+                    onSelect={(date) => {
+                      if (date) {
+                        // Используем локальную дату без конвертации в UTC
+                        const year = date.getFullYear();
+                        const month = String(date.getMonth() + 1).padStart(2, '0');
+                        const day = String(date.getDate()).padStart(2, '0');
+                        const dateString = `${year}-${month}-${day}`;
+                        
+                        onFiltersChange({ 
+                          ...filters, 
+                          dateFrom: dateString,
+                          dateTo: dateString,
+                          dateRange: 'custom' // Устанавливаем custom, так как это конкретная дата
+                        });
+                      }
+                    }}
+                  />
+                </PopoverContent>
+              </Popover>
+            </div>
+          )}
+
           {/* Произвольные даты */}
           {filters.dateRange === 'custom' && (
             <div className="grid gap-4 md:grid-cols-2">
@@ -276,15 +341,21 @@ export const TransactionFiltersComponent = ({
                       )}
                     >
                       <CalendarIcon className="mr-2 h-4 w-4" />
-                      {filters.dateFrom ? format(new Date(filters.dateFrom), "PPP", { locale: ru }) : "Выберите дату"}
+                      {filters.dateFrom ? format(new Date(filters.dateFrom + 'T00:00:00'), "PPP", { locale: ru }) : "Выберите дату"}
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent className="w-auto p-0">
                     <Calendar
                       mode="single"
-                      selected={filters.dateFrom ? new Date(filters.dateFrom) : undefined}
+                      selected={filters.dateFrom ? new Date(filters.dateFrom + 'T00:00:00') : undefined}
                       onSelect={(date) => {
-                        onFiltersChange({ ...filters, dateFrom: date?.toISOString().split('T')[0] });
+                        if (date) {
+                          const year = date.getFullYear();
+                          const month = String(date.getMonth() + 1).padStart(2, '0');
+                          const day = String(date.getDate()).padStart(2, '0');
+                          const dateString = `${year}-${month}-${day}`;
+                          onFiltersChange({ ...filters, dateFrom: dateString });
+                        }
                       }}
                       initialFocus
                     />
@@ -304,15 +375,21 @@ export const TransactionFiltersComponent = ({
                       )}
                     >
                       <CalendarIcon className="mr-2 h-4 w-4" />
-                      {filters.dateTo ? format(new Date(filters.dateTo), "PPP", { locale: ru }) : "Выберите дату"}
+                      {filters.dateTo ? format(new Date(filters.dateTo + 'T00:00:00'), "PPP", { locale: ru }) : "Выберите дату"}
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent className="w-auto p-0">
                     <Calendar
                       mode="single"
-                      selected={filters.dateTo ? new Date(filters.dateTo) : undefined}
+                      selected={filters.dateTo ? new Date(filters.dateTo + 'T00:00:00') : undefined}
                       onSelect={(date) => {
-                        onFiltersChange({ ...filters, dateTo: date?.toISOString().split('T')[0] });
+                        if (date) {
+                          const year = date.getFullYear();
+                          const month = String(date.getMonth() + 1).padStart(2, '0');
+                          const day = String(date.getDate()).padStart(2, '0');
+                          const dateString = `${year}-${month}-${day}`;
+                          onFiltersChange({ ...filters, dateTo: dateString });
+                        }
                       }}
                       initialFocus
                     />
