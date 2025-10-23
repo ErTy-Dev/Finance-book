@@ -81,7 +81,7 @@ export const IncomeExpenseChart = ({
 							<YAxis tickFormatter={value => `${value.toLocaleString('ru-RU')} ${displayCurrency}`} padding={{ top: 24 }} />
 							<ChartTooltip
 								content={<ChartTooltipContent />}
-								formatter={(value: number, name: string, item?: any) => (
+								formatter={(value: number, name: string, item?: { color?: string }) => (
 									<div className="flex items-center gap-1">
 										<span className="text-muted-foreground">{chartConfig[name as keyof typeof chartConfig]?.label || name}:</span>
 										<span style={{ color: item?.color }}>
@@ -102,7 +102,7 @@ export const IncomeExpenseChart = ({
 							<YAxis tickFormatter={value => `${value.toLocaleString('ru-RU')} ${displayCurrency}`} padding={{ top: 24 }} />
 							<ChartTooltip
 								content={<ChartTooltipContent />}
-								formatter={(value: number, name: string, item?: any) => (
+								formatter={(value: number, name: string, item?: { color?: string }) => (
 									<div className="flex items-center gap-1">
 										<span className="text-muted-foreground">{chartConfig[name as keyof typeof chartConfig]?.label || name}:</span>
 										<span style={{ color: item?.color }}>

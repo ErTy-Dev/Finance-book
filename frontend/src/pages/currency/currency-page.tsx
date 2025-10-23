@@ -11,6 +11,7 @@ import { CurrencySkeleton } from './currency-skeleton';
 import { toast } from 'sonner';
 import { currencyLogger } from '@/entities/currency/lib/currency-logger';
 import ErrorState from '@/shared/components/error-state';
+import { getApiErrorMessage } from '@/shared/api/api-error';
 
 const CurrencyPageComponent = () => {
 	const [baseCurrency, setBaseCurrency] = useState('RUB');
@@ -153,7 +154,10 @@ const CurrencyPageComponent = () => {
 			setConversionAmount('');
 		} catch (error) {
 			console.error('Ошибка конвертации:', error);
-			toast.error('Ошибка при конвертации валют');
+			toast.error('Ошибка при конвертации валют', {
+				description: getApiErrorMessage(error),
+				duration: 5000,
+			});
 		}
 	};
 

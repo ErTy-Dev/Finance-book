@@ -1,4 +1,5 @@
-import { useState, useMemo, useDeferredValue, useCallback, memo, useRef } from 'react';
+import { useState, useMemo, useDeferredValue, useCallback, useRef, useEffect } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { Button } from '@/shared/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/shared/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs';
@@ -10,13 +11,12 @@ import { TransactionForm } from '@/entities/transaction/ui/transaction-form';
 import { TransactionList } from '@/entities/transaction/ui/transaction-list';
 import { TransactionInfiniteList } from '@/entities/transaction/ui/transaction-infinite-list';
 import { TransactionViewDialog } from '@/entities/transaction/ui/transaction-view-dialog';
-import { TransactionFiltersComponent } from '@/entities/filter/ui/transaction-filters';
-import { FilterPresets } from '@/entities/filter/ui/filter-presets';
+import { TransactionFiltersComponent } from '@/entities/transaction/filters/transaction-filters';
+import { FilterPresets } from '@/entities/transaction/filters/filter-presets';
 import { type Transaction, type CreateTransactionData } from '@/entities/transaction/model/transaction-types';
 import { type Attachment, type CreateAttachmentData } from '@/entities/attachment/model/attachment-types';
-import { type TransactionFilters, type FilterPreset } from '@/entities/filter/model/filter-types';
-import { useTransactionFilterStore } from '@/entities/filter/model/transaction-filter-store';
-import { withErrorBoundary } from '@/shared/components/error-boundary';
+import { type TransactionFilters, type FilterPreset } from '@/entities/transaction/filters/filter-types';
+import { useTransactionFilterStore } from '@/entities/transaction/filters/transaction-filter-store';
 import { transactionApi } from '@/entities/transaction/api/transaction-api';
 import ErrorState from '@/shared/components/error-state';
 import { categoryApi } from '@/entities/category/api/category-api';
@@ -25,10 +25,11 @@ import { attachmentApi } from '@/entities/attachment/api/attachment-api';
 import { toast } from 'sonner';
 import { DataPagination } from '@/shared/components/data-pagination';
 import { exportToPDF } from '@/shared/lib/pdf-export';
+import { getApiErrorMessage } from '@/shared/api/api-error';
 
 const itemPerPage = 5;
 
-const TransactionsPageComponent = memo(() => {
+const TransactionsPageComponent = () => {
 	const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
 	const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
 	const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
@@ -40,15 +41,47 @@ const TransactionsPageComponent = memo(() => {
 	const [isAttachmentViewerOpen, setIsAttachmentViewerOpen] = useState(false);
 	const [currentAttachmentIndex, setCurrentAttachmentIndex] = useState(0);
 
-	// Store для фильтров
-	const { filters, presets, activePresetId, setFilters, resetFilters, applyPreset, savePreset, updatePreset, deletePreset, setDefaultPreset } =
-		useTransactionFilterStore();
+	// Store для фильтров - оптимизировано с useShallow
+	const {
+		filters,
+		presets,
+		activePresetId,
+		setFilters,
+		resetFilters,
+		applyPreset,
+		savePreset,
+		updatePreset,
+		deletePreset,
+		setDefaultPreset,
+		initializeDefaultPreset,
+	} = useTransactionFilterStore(
+		useShallow(state => ({
+			filters: state.filters,
+			presets: state.presets,
+			activePresetId: state.activePresetId,
+			setFilters: state.setFilters,
+			resetFilters: state.resetFilters,
+			applyPreset: state.applyPreset,
+			savePreset: state.savePreset,
+			updatePreset: state.updatePreset,
+			deletePreset: state.deletePreset,
+			setDefaultPreset: state.setDefaultPreset,
+			initializeDefaultPreset: state.initializeDefaultPreset,
+		}))
+	);
 
-	// Отложенное значение для search
+	// Инициализация пресета по умолчанию при загрузке
+	useEffect(() => {
+		initializeDefaultPreset();
+	}, [initializeDefaultPreset]);
+
+	// Отложенное значение для search - оптимизация ввода
 	const deferredSearch = useDeferredValue(filters.search);
+
+	// Мемоизируем только search для избежания ререндеров
 	const [viewMode, setViewMode] = useState<'list' | 'infinite'>('list');
 	const targetRef = useRef<HTMLDivElement>(null);
-	// Получаем данные с API - мемоизируем для оптимизации
+	// Получаем данные с API - оптимизированная мемоизация
 	const apiFilters = useMemo(() => {
 		const result: Record<string, unknown> = {};
 
@@ -166,7 +199,7 @@ const TransactionsPageComponent = memo(() => {
 		return transactions;
 	}, [viewMode, infiniteData?.pages, transactions]);
 
-	// Получаем все уникальные теги из транзакций
+	// Получаем все уникальные теги из транзакций - оптимизированная мемоизация
 	const allTags = useMemo(() => {
 		const tagSet = new Set<string>();
 		allTransactions.forEach(transaction => {
@@ -209,7 +242,7 @@ const TransactionsPageComponent = memo(() => {
 			} catch (error) {
 				console.error('Ошибка при создании операции:', error);
 				toast.error('Ошибка создания операции', {
-					description: 'Попробуйте еще раз или обратитесь в поддержку',
+					description: getApiErrorMessage(error),
 					duration: 5000,
 				});
 			}
@@ -246,7 +279,7 @@ const TransactionsPageComponent = memo(() => {
 		} catch (error) {
 			console.error('Ошибка при удалении операции:', error);
 			toast.error('Ошибка удаления операции', {
-				description: 'Попробуйте еще раз или обратитесь в поддержку',
+				description: getApiErrorMessage(error),
 				duration: 5000,
 			});
 		}
@@ -298,7 +331,7 @@ const TransactionsPageComponent = memo(() => {
 				// Обновляем уведомление на ошибку
 				toast.error('Ошибка загрузки файла', {
 					id: loadingToast,
-					description: 'Попробуйте еще раз или обратитесь в поддержку',
+					description: getApiErrorMessage(error),
 					duration: 5000,
 				});
 			}
@@ -323,7 +356,7 @@ const TransactionsPageComponent = memo(() => {
 			} catch (error) {
 				console.error('Ошибка при удалении файла:', error);
 				toast.error('Ошибка удаления файла', {
-					description: 'Попробуйте еще раз или обратитесь в поддержку',
+					description: getApiErrorMessage(error),
 					duration: 5000,
 				});
 			}
@@ -349,7 +382,7 @@ const TransactionsPageComponent = memo(() => {
 			} catch (error) {
 				console.error('Ошибка при просмотре файла:', error);
 				toast.error('Ошибка просмотра файла', {
-					description: 'Попробуйте еще раз или обратитесь в поддержку',
+					description: getApiErrorMessage(error),
 					duration: 5000,
 				});
 			}
@@ -369,7 +402,7 @@ const TransactionsPageComponent = memo(() => {
 		} catch (error) {
 			console.error('Ошибка при скачивании файла:', error);
 			toast.error('Ошибка скачивания файла', {
-				description: 'Попробуйте еще раз или обратитесь в поддержку',
+				description: getApiErrorMessage(error),
 				duration: 5000,
 			});
 		}
@@ -531,7 +564,7 @@ const TransactionsPageComponent = memo(() => {
 			} catch (error) {
 				console.error('Ошибка при обновлении операции:', error);
 				toast.error('Ошибка обновления операции', {
-					description: 'Попробуйте еще раз или обратитесь в поддержку',
+					description: getApiErrorMessage(error),
 					duration: 5000,
 				});
 			}
@@ -715,8 +748,6 @@ const TransactionsPageComponent = memo(() => {
 			/>
 		</div>
 	);
-});
+};
 
-const TransactionsPage = withErrorBoundary(TransactionsPageComponent);
-
-export default TransactionsPage;
+export default TransactionsPageComponent;

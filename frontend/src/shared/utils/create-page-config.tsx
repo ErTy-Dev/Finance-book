@@ -1,5 +1,5 @@
 import { lazy } from 'react';
-import { withErrorBoundary } from '@/shared/components/error-boundary';
+import { withErrorBoundary } from '@/shared/hoc/with-error-boundary';
 import { withSuspense } from '@/shared/hoc/with-suspense';
 
 /**

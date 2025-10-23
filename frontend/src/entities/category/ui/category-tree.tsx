@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { Category } from '../model/category-types';
 import CategoryTreeItem from './category-tree-item.js';
 
@@ -11,7 +12,7 @@ interface CategoryTreeProps {
 	level?: number;
 }
 
-export const CategoryTree = ({
+const CategoryTreeComponent = ({
 	categories,
 	onAddCategory,
 	onEditCategory,
@@ -40,3 +41,5 @@ export const CategoryTree = ({
 		</div>
 	);
 };
+
+export const CategoryTree = memo(CategoryTreeComponent);

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/components/ui/card';
 import { Button } from '@/shared/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/shared/components/ui/dialog';
@@ -12,6 +12,7 @@ import type { Category, CreateCategoryData } from '@/entities/category/model/cat
 import { categoryApi } from '@/entities/category/api/category-api';
 import { categoryLogger } from '@/entities/category/lib/category-logger';
 import ErrorState from '@/shared/components/error-state';
+import { getApiErrorMessage } from '@/shared/api/api-error';
 
 const CategoriesPageComponent = () => {
 	const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
@@ -27,9 +28,12 @@ const CategoriesPageComponent = () => {
 	// Получаем все категории для выбора родительской (включая дочерние)
 	const { data: allCategories, error: allCategoriesError } = categoryApi.getCategories(activeTab, false);
 
-	// Проверяем наличие ошибок
-	const hasError = error || allCategoriesError;
-	const errorMessage = (error as any)?.message || (allCategoriesError as any)?.message || 'Произошла ошибка при загрузке категорий';
+	// Мемоизируем проверку ошибок
+	const hasError = useMemo(() => error || allCategoriesError, [error, allCategoriesError]);
+	const errorMessage = useMemo(
+		() => (error as any)?.message || (allCategoriesError as any)?.message || 'Произошла ошибка при загрузке категорий',
+		[error, allCategoriesError]
+	);
 
 	// Мутации для создания, обновления и удаления категорий
 	const createCategoryMutation = categoryApi.createCategory()();
@@ -38,21 +42,28 @@ const CategoriesPageComponent = () => {
 
 	const [parentCategoryId, setParentCategoryId] = useState<string | undefined>();
 
-	const handleAddCategory = (parentId?: string) => {
-		setParentCategoryId(parentId);
-		setIsAddDialogOpen(true);
-	};
+	// Создаем стабильные ссылки на обработчики
+	const handlers = useMemo(
+		() => ({
+			onAddCategory: (parentId?: string) => {
+				setParentCategoryId(parentId);
+				setIsAddDialogOpen(true);
+			},
+			onEditCategory: (category: Category) => {
+				setSelectedCategory(category);
+				setIsEditDialogOpen(true);
+			},
+			onDeleteCategory: (categoryId: string) => {
+				setCategoryToDelete(categoryId);
+			},
+			onSelectCategory: (categoryId: string) => {
+				setSelectedCategoryId(categoryId);
+			},
+		}),
+		[]
+	);
 
-	const handleEditCategory = (category: Category) => {
-		setSelectedCategory(category);
-		setIsEditDialogOpen(true);
-	};
-
-	const handleDeleteCategory = (categoryId: string) => {
-		setCategoryToDelete(categoryId);
-	};
-
-	const confirmDeleteCategory = async () => {
+	const confirmDeleteCategory = useCallback(async () => {
 		if (!categoryToDelete) return;
 
 		try {
@@ -68,67 +79,84 @@ const CategoriesPageComponent = () => {
 		} catch (error) {
 			console.error('Ошибка при удалении категории:', error);
 			toast.error('Ошибка при удалении категории', {
-				description: 'Не удалось удалить категорию',
+				description: getApiErrorMessage(error),
 				duration: 5000,
 			});
 		}
-	};
+	}, [categoryToDelete, deleteCategoryMutation]);
 
-	const handleSelectCategory = (categoryId: string) => {
-		setSelectedCategoryId(categoryId);
-	};
+	const handleAddCategorySubmit = useCallback(
+		async (data: CreateCategoryData) => {
+			try {
+				await createCategoryMutation.mutateAsync(data);
+				toast.success('Категория создана', {
+					description: `Категория "${data.name}" успешно добавлена`,
+					duration: 3000,
+				});
 
-	const handleAddCategorySubmit = async (data: CreateCategoryData) => {
-		try {
-			await createCategoryMutation.mutateAsync(data);
-			toast.success('Категория создана', {
-				description: `Категория "${data.name}" успешно добавлена`,
-				duration: 3000,
-			});
+				// Логируем в историю
+				categoryLogger.created(data.name, data.type);
+				setIsAddDialogOpen(false);
+			} catch (error) {
+				console.error('Ошибка при создании категории:', error);
+				toast.error('Ошибка при создании категории', {
+					description: getApiErrorMessage(error),
+					duration: 5000,
+				});
+			}
+		},
+		[createCategoryMutation]
+	);
 
-			// Логируем в историю
-			categoryLogger.created(data.name, data.type);
-			setIsAddDialogOpen(false);
-		} catch (error) {
-			console.error('Ошибка при создании категории:', error);
-			toast.error('Ошибка при создании категории', {
-				description: 'Попробуйте еще раз или обратитесь в поддержку',
-				duration: 5000,
-			});
-		}
-	};
+	const handleEditCategorySubmit = useCallback(
+		async (data: CreateCategoryData) => {
+			if (!selectedCategory) return;
 
-	const handleEditCategorySubmit = async (data: CreateCategoryData) => {
-		if (!selectedCategory) return;
+			try {
+				const updateData = {
+					...data,
+					id: selectedCategory.id,
+				};
+				await updateCategoryMutation.mutateAsync(updateData);
+				toast.success('Категория обновлена', {
+					description: `Категория "${data.name}" успешно изменена`,
+					duration: 3000,
+				});
 
-		try {
-			const updateData = {
-				...data,
-				id: selectedCategory.id,
-			};
-			await updateCategoryMutation.mutateAsync(updateData);
-			toast.success('Категория обновлена', {
-				description: `Категория "${data.name}" успешно изменена`,
-				duration: 3000,
-			});
+				// Логируем в историю
+				categoryLogger.updated(data.name);
+				setIsEditDialogOpen(false);
+				setSelectedCategory(null);
+			} catch (error) {
+				console.error('Ошибка при обновлении категории:', error);
+				toast.error('Ошибка при обновлении категории', {
+					description: getApiErrorMessage(error),
+					duration: 5000,
+				});
+			}
+		},
+		[selectedCategory, updateCategoryMutation]
+	);
 
-			// Логируем в историю
-			categoryLogger.updated(data.name);
-			setIsEditDialogOpen(false);
-			setSelectedCategory(null);
-		} catch (error) {
-			console.error('Ошибка при обновлении категории:', error);
-			toast.error('Ошибка при обновлении категории', {
-				description: 'Не удалось сохранить изменения',
-				duration: 5000,
-			});
-		}
-	};
-
-	const handleTabChange = (value: string) => {
+	const handleTabChange = useCallback((value: string) => {
 		setActiveTab(value as 'expense' | 'income');
 		setSelectedCategoryId(null);
-	};
+	}, []);
+
+	// Мемоизируем обработчики отмены
+	const handleAddDialogCancel = useCallback(() => {
+		setIsAddDialogOpen(false);
+		setParentCategoryId(undefined);
+	}, []);
+
+	const handleEditDialogCancel = useCallback(() => {
+		setIsEditDialogOpen(false);
+		setSelectedCategory(null);
+	}, []);
+
+	const handleDeleteDialogCancel = useCallback(() => {
+		setCategoryToDelete(null);
+	}, []);
 
 	// Показываем ошибку при наличии
 	if (hasError) {
@@ -155,10 +183,7 @@ const CategoriesPageComponent = () => {
 						</DialogHeader>
 						<CategoryForm
 							onSubmit={handleAddCategorySubmit}
-							onCancel={() => {
-								setIsAddDialogOpen(false);
-								setParentCategoryId(undefined);
-							}}
+							onCancel={handleAddDialogCancel}
 							parentCategories={allCategories || []}
 							defaultType={activeTab}
 							defaultParentId={parentCategoryId}
@@ -198,11 +223,11 @@ const CategoriesPageComponent = () => {
 							) : (
 								<CategoryTree
 									categories={categories}
-									onAddCategory={handleAddCategory}
-									onEditCategory={handleEditCategory}
-									onDeleteCategory={handleDeleteCategory}
+									onAddCategory={handlers.onAddCategory}
+									onEditCategory={handlers.onEditCategory}
+									onDeleteCategory={handlers.onDeleteCategory}
 									selectedCategoryId={selectedCategoryId || undefined}
-									onSelectCategory={handleSelectCategory}
+									onSelectCategory={handlers.onSelectCategory}
 								/>
 							)}
 						</CardContent>
@@ -219,10 +244,7 @@ const CategoriesPageComponent = () => {
 					{selectedCategory && (
 						<CategoryForm
 							onSubmit={handleEditCategorySubmit}
-							onCancel={() => {
-								setIsEditDialogOpen(false);
-								setSelectedCategory(null);
-							}}
+							onCancel={handleEditDialogCancel}
 							initialData={selectedCategory}
 							parentCategories={allCategories || []}
 							isLoading={updateCategoryMutation.isPending}
@@ -232,7 +254,7 @@ const CategoriesPageComponent = () => {
 			</Dialog>
 
 			{/* Диалог подтверждения удаления */}
-			<Dialog open={!!categoryToDelete} onOpenChange={() => setCategoryToDelete(null)}>
+			<Dialog open={!!categoryToDelete} onOpenChange={handleDeleteDialogCancel}>
 				<DialogContent>
 					<DialogHeader>
 						<DialogTitle>Подтверждение удаления</DialogTitle>
@@ -240,7 +262,7 @@ const CategoriesPageComponent = () => {
 					<div className="space-y-4">
 						<p>Вы уверены, что хотите удалить эту категорию? Это действие нельзя отменить.</p>
 						<div className="flex justify-end space-x-2">
-							<Button variant="outline" onClick={() => setCategoryToDelete(null)} disabled={deleteCategoryMutation.isPending}>
+							<Button variant="outline" onClick={handleDeleteDialogCancel} disabled={deleteCategoryMutation.isPending}>
 								Отмена
 							</Button>
 							<Button variant="destructive" onClick={confirmDeleteCategory} disabled={deleteCategoryMutation.isPending}>

@@ -11,8 +11,8 @@ export const authLogger = {
 		}),
 
 	// Выход из системы
-	logout: () =>
-		logToHistory({
+	logout: async () =>
+		await logToHistory({
 			type: 'auth:logout',
 			title: 'Выход из аккаунта',
 		}),

@@ -8,7 +8,7 @@ import { Label } from '@/shared/components/ui/label';
 import { Link } from 'react-router-dom';
 
 export const RegisterPage = () => {
-	const { register, isAuthenticated } = useAuth();
+	const { register, isAuthenticated, isLoading } = useAuth();
 	const location = useLocation();
 	const [formData, setFormData] = useState({
 		name: '',
@@ -121,8 +121,8 @@ export const RegisterPage = () => {
 								)}
 							</div>
 
-							<Button type="submit" className="w-full" disabled={formData.password !== formData.confirmPassword}>
-								Зарегистрироваться
+							<Button type="submit" className="w-full" disabled={isLoading || formData.password !== formData.confirmPassword}>
+								{isLoading ? 'Регистрация...' : 'Зарегистрироваться'}
 							</Button>
 						</form>
 					</CardContent>

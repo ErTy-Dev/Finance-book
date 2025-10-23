@@ -8,7 +8,7 @@ import { Label } from '@/shared/components/ui/label';
 import { Link } from 'react-router-dom';
 
 export const LoginPage = () => {
-	const { login, isAuthenticated } = useAuth();
+	const { login, isAuthenticated, isLoading } = useAuth();
 	const location = useLocation();
 	const [formData, setFormData] = useState({
 		email: '',
@@ -87,8 +87,8 @@ export const LoginPage = () => {
 								/>
 							</div>
 
-							<Button type="submit" className="w-full" disabled={false}>
-								Войти
+							<Button type="submit" className="w-full" disabled={isLoading}>
+								{isLoading ? 'Вход...' : 'Войти'}
 							</Button>
 						</form>
 					</CardContent>

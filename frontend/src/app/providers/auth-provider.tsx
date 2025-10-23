@@ -5,6 +5,7 @@ import { authLogger } from '@/entities/auth/lib/auth-logger';
 interface AuthContextType {
 	isAuthenticated: boolean;
 	user: User | null;
+	isLoading: boolean;
 	login: (credentials: { email: string; password: string }) => Promise<void>;
 	logout: () => void;
 	register: (userData: { email: string; password: string; name: string }) => Promise<void>;
@@ -17,20 +18,21 @@ interface AuthProviderProps {
 }
 
 export const AuthProvider = ({ children }: AuthProviderProps) => {
-	const { isAuthenticated, user, login, logout, register } = useAuthStore();
+	const { isAuthenticated, user, isLoading, login, logout, register } = useAuthStore();
 
 	const value: AuthContextType = {
 		isAuthenticated,
 		user,
+		isLoading,
 		login: async credentials => {
 			await login(credentials);
 			// Логируем вход в историю
 			authLogger.login(credentials.email);
 		},
-		logout: () => {
+		logout: async () => {
+			await authLogger.logout();
 			logout();
 			// Логируем выход в историю
-			authLogger.logout();
 		},
 		register: async userData => {
 			await register(userData);

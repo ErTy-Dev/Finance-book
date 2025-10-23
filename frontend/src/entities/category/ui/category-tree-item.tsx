@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { Button } from '@/shared/components/ui/button';
 import { Badge } from '@/shared/components/ui/badge';
 import { ChevronRight, ChevronDown, Plus, Edit, Trash2, CheckCircle, XCircle, Clock } from 'lucide-react';
@@ -53,6 +53,9 @@ const CategoryTreeItem = ({
 					level > 0 && 'ml-6'
 				)}
 				style={{ paddingLeft: `${level * 24 + 12}px` }}
+				onClick={() => {
+					hasChildren && handleToggle();
+				}}
 			>
 				{/* Кнопка раскрытия/сворачивания */}
 				<Button
@@ -178,4 +181,4 @@ const CategoryTreeItem = ({
 	);
 };
 
-export default CategoryTreeItem;
+export default memo(CategoryTreeItem);

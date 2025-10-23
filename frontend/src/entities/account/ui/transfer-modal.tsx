@@ -10,6 +10,7 @@ import { accountApi } from '../api/account-api';
 import { toast } from 'sonner';
 import { formatBalance } from '../lib/helpers';
 import { accountLogger } from '../lib/account-logger';
+import { getApiErrorMessage } from '@/shared/api/api-error';
 
 interface TransferModalProps {
 	open: boolean;
@@ -92,7 +93,10 @@ export const TransferModal = ({ open, onOpenChange, accounts }: TransferModalPro
 			onOpenChange(false);
 		} catch (error) {
 			console.error('Ошибка перевода:', error);
-			toast.error('Ошибка при выполнении перевода');
+			toast.error('Ошибка при выполнении перевода', {
+				description: getApiErrorMessage(error),
+				duration: 5000,
+			});
 		}
 	};
 

@@ -1,0 +1,65 @@
+services:
+    # Backend сервис
+    backend:
+        build:
+            context: ./backend
+            dockerfile: Dockerfile
+        container_name: finance-book-backend
+        ports:
+            - '${PORT:-3001}:${PORT:-3001}'
+        environment:
+            - DATABASE_URL=${DATABASE_URL}
+            - JWT_SECRET=${JWT_SECRET}
+            - JWT_EXPIRES_IN=${JWT_EXPIRES_IN}
+            - PORT=${PORT}
+            - NODE_ENV=${NODE_ENV}
+            - CORS_ORIGIN=${CORS_ORIGIN}
+            - MAX_FILE_SIZE=${MAX_FILE_SIZE}
+            - UPLOAD_PATH=${UPLOAD_PATH}
+        volumes:
+            - ./backend/uploads:/app/uploads
+            - ./backend/prisma:/app/prisma
+        restart: unless-stopped
+        networks:
+            - finance-book-network
+        labels:
+            - 'traefik.enable=true'
+            - 'traefik.http.routers.backend.rule=Host(`localhost`) && PathPrefix(`/api`)'
+            - 'traefik.http.services.backend.loadbalancer.server.port=3001'
+            - 'app.port=3001'
+            - 'app.name=Backend API'
+        healthcheck:
+            test: ['CMD', 'wget', '--no-verbose', '--tries=1', '--spider', 'http://localhost:3001/health']
+            interval: 30s
+            timeout: 10s
+            retries: 3
+            start_period: 40s
+
+    # Frontend сервис
+    frontend:
+        build:
+            context: ./frontend
+            dockerfile: Dockerfile
+            args:
+                - VITE_API_URL=${VITE_API_URL}
+        container_name: finance-book-frontend
+        ports:
+            - '3000:80'
+        env_file:
+            - ./frontend/.env
+        depends_on:
+            backend:
+                condition: service_healthy
+        restart: unless-stopped
+        networks:
+            - finance-book-network
+        labels:
+            - 'traefik.enable=true'
+            - 'traefik.http.routers.frontend.rule=Host(`localhost`)'
+            - 'traefik.http.services.frontend.loadbalancer.server.port=80'
+            - 'app.port=3000'
+            - 'app.name=Frontend'
+
+networks:
+    finance-book-network:
+        driver: bridge

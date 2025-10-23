@@ -7,6 +7,7 @@ import { PATH_KEYS } from '@/shared/constants/path-keys';
 import { useNavigate } from 'react-router-dom';
 import DashboardPageSkeleton from './dashboard-page-skeleton';
 import ErrorState from '@/shared/components/error-state';
+import type { Transaction } from '@/entities/transaction/model/transaction-types';
 
 const DashboardPageComponent = () => {
 	const navigate = useNavigate();
@@ -69,7 +70,7 @@ const DashboardPageComponent = () => {
 	];
 
 	const recentTransactions =
-		recentTransactionsData?.list.slice(0, 4).map((t: any) => ({
+		recentTransactionsData?.list.slice(0, 4).map((t: Transaction) => ({
 			id: t.id,
 			description: t.description,
 			amount: t.amount,
@@ -166,7 +167,7 @@ const DashboardPageComponent = () => {
 					</CardHeader>
 					<CardContent>
 						<div className="space-y-3">
-							{recentTransactions.map((transaction: any, index: number) => (
+							{recentTransactions.map((transaction, index: number) => (
 								<div
 									key={transaction.id}
 									className="flex items-center justify-between p-3 rounded-lg hover:bg-gray-50 transition-all duration-200 animate-fade-in"

@@ -8,6 +8,7 @@ import { User } from 'lucide-react';
 import { settingsApi } from '../api/settings-api';
 import { settingsLogger } from '../lib/settings-logger';
 import type { UserProfile, UpdateProfileData } from '../model/settings-types';
+import { getApiErrorMessage } from '@/shared/api/api-error';
 
 interface ProfileFormProps {
 	profile: UserProfile;
@@ -36,7 +37,7 @@ export const ProfileForm = ({ profile }: ProfileFormProps) => {
 		} catch (error) {
 			console.error('Ошибка при обновлении профиля:', error);
 			toast.error('Ошибка обновления профиля', {
-				description: 'Попробуйте еще раз или обратитесь в поддержку',
+				description: getApiErrorMessage(error),
 				duration: 5000,
 			});
 		}

@@ -8,6 +8,7 @@ import { Shield } from 'lucide-react';
 import { settingsApi } from '../api/settings-api';
 import { settingsLogger } from '../lib/settings-logger';
 import type { ChangePasswordData } from '../model/settings-types';
+import { getApiErrorMessage } from '@/shared/api/api-error';
 
 interface SecurityFormProps {}
 
@@ -39,7 +40,7 @@ export const SecurityForm = ({}: SecurityFormProps) => {
 		} catch (error) {
 			console.error('Ошибка при изменении пароля:', error);
 			toast.error('Ошибка изменения пароля', {
-				description: 'Попробуйте еще раз или обратитесь в поддержку',
+				description: getApiErrorMessage(error),
 				duration: 5000,
 			});
 		}

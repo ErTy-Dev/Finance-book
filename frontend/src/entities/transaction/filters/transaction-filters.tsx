@@ -19,7 +19,7 @@ import {
 import { format } from 'date-fns';
 import { ru } from 'date-fns/locale';
 import { cn } from '@/shared/lib/utils';
-import { type TransactionFilters, DATE_RANGES, AMOUNT_RANGES, SORT_OPTIONS } from '../model/filter-types';
+import { type TransactionFilters, DATE_RANGES, AMOUNT_RANGES, SORT_OPTIONS } from './filter-types';
 
 interface TransactionFiltersProps {
   filters: TransactionFilters;

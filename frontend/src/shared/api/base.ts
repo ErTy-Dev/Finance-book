@@ -3,7 +3,9 @@ import { useAuthStore } from '@/entities/auth/model/auth-store';
 
 // Базовый URL для API
 export const API_BASE_URL = import.meta.env.VITE_API_URL;
-
+console.log('🔧 Environment variables:');
+console.log('VITE_API_URL:', import.meta.env.VITE_API_URL);
+console.log('API_BASE_URL:', API_BASE_URL);
 // Типы для API
 export interface CustomResponse<T = unknown> {
 	data: T;

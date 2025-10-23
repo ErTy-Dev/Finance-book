@@ -9,6 +9,7 @@ import { historyApi } from '@/entities/history/api/history-api';
 import { toast } from 'sonner';
 import { DataPagination } from '@/shared/components/data-pagination';
 import ErrorState from '@/shared/components/error-state';
+import { getApiErrorMessage } from '@/shared/api/api-error';
 
 const HistoryPageComponent = () => {
 	const [search, setSearch] = useState('');
@@ -35,7 +36,10 @@ const HistoryPageComponent = () => {
 			await deleteHistoryMutation.mutateAsync({ id });
 			toast.success('Запись удалена');
 		} catch (error) {
-			toast.error('Ошибка при удалении записи');
+			toast.error('Ошибка при удалении записи', {
+				description: getApiErrorMessage(error),
+				duration: 5000,
+			});
 		}
 	};
 
@@ -44,7 +48,10 @@ const HistoryPageComponent = () => {
 			await clearHistoryMutation.mutateAsync();
 			toast.success('История очищена');
 		} catch (error) {
-			toast.error('Ошибка при очистке истории');
+			toast.error('Ошибка при очистке истории', {
+				description: getApiErrorMessage(error),
+				duration: 5000,
+			});
 		}
 	};
 

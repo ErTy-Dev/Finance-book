@@ -8,6 +8,7 @@ import { Bell } from 'lucide-react';
 import { settingsApi } from '../api/settings-api';
 import { settingsLogger } from '../lib/settings-logger';
 import type { UserSettings, UpdateSettingsData } from '../model/settings-types';
+import { getApiErrorMessage } from '@/shared/api/api-error';
 
 interface NotificationsFormProps {
 	settings: UserSettings;
@@ -36,7 +37,7 @@ export const NotificationsForm = ({ settings }: NotificationsFormProps) => {
 		} catch (error) {
 			console.error('Ошибка при обновлении настроек:', error);
 			toast.error('Ошибка обновления настроек', {
-				description: 'Попробуйте еще раз или обратитесь в поддержку',
+				description: getApiErrorMessage(error),
 				duration: 5000,
 			});
 		}
@@ -56,7 +57,12 @@ export const NotificationsForm = ({ settings }: NotificationsFormProps) => {
 					<Bell className="mr-2 h-5 w-5" />
 					Уведомления
 				</CardTitle>
-				<CardDescription>Настройки уведомлений</CardDescription>
+				<CardDescription>
+					Настройки уведомлений
+					<span className="ml-2 inline-flex items-center rounded-full bg-yellow-100 px-2 py-1 text-xs font-medium text-yellow-800">
+						В разработке
+					</span>
+				</CardDescription>
 			</CardHeader>
 			<CardContent>
 				<form onSubmit={handleSubmit} className="space-y-4">
@@ -86,6 +92,15 @@ export const NotificationsForm = ({ settings }: NotificationsFormProps) => {
 						{updateSettingsMutation.isPending ? 'Сохранение...' : 'Сохранить'}
 					</Button>
 				</form>
+				<div className="mt-4 rounded-md bg-blue-50 p-3">
+					<div className="flex">
+						<div className="ml-3">
+							<p className="text-sm text-blue-700">
+								<strong>Режим разработки:</strong> Настройки уведомлений можно изменять, но функциональность пока не реализована.
+							</p>
+						</div>
+					</div>
+				</div>
 			</CardContent>
 		</Card>
 	);

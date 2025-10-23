@@ -12,6 +12,8 @@ import { toast } from 'sonner';
 import { getAccountIcon, getAccountTypeLabel, formatBalance } from '@/entities/account/lib/helpers';
 import { accountLogger } from '@/entities/account/lib/account-logger';
 import ErrorState from '@/shared/components/error-state';
+import type { Account, CreateAccountData, UpdateAccountData } from '@/entities/account/model/account-types';
+import { getApiErrorMessage } from '@/shared/api/api-error';
 
 const AccountsPageComponent = () => {
 	const { data: accounts = [], isLoading, error } = accountApi.getAccounts();
@@ -27,6 +29,83 @@ const AccountsPageComponent = () => {
 
 	const totalBalance = accounts.reduce((sum, account) => sum + account.balance, 0);
 	const activeAccounts = accounts.filter(account => account.isActive);
+
+	// Обработчики форм
+	const handleCreateAccount = async (data: CreateAccountData) => {
+		try {
+			await createAccountMutation.mutateAsync(data);
+			toast.success('Счет создан успешно!', {
+				description: `Счет "${data.name}" добавлен`,
+				duration: 3000,
+			});
+
+			// Логируем в историю
+			accountLogger.created(data.name, data.type);
+			setIsCreateOpen(false);
+		} catch (error) {
+			console.error('Ошибка при создании счета:', error);
+			toast.error('Ошибка создания счета', {
+				description: getApiErrorMessage(error),
+				duration: 5000,
+			});
+		}
+	};
+
+	const handleUpdateAccount = async (data: UpdateAccountData) => {
+		try {
+			if (!editingId) throw new Error('Editing ID is required');
+			await updateAccountMutation.mutateAsync({ ...data, id: editingId as string });
+			toast.success('Счет обновлен', {
+				description: `Счет "${data.name}" изменен`,
+				duration: 3000,
+			});
+
+			// Логируем в историю
+			accountLogger.updated(data.name || 'Счет');
+			setEditingId(null);
+		} catch (error) {
+			console.error('Ошибка при обновлении счета:', error);
+			toast.error('Ошибка обновления счета', {
+				description: getApiErrorMessage(error),
+				duration: 5000,
+			});
+		}
+	};
+
+	const handleToggleAccount = async (account: Account) => {
+		try {
+			await toggleAccountMutation.mutateAsync({ id: account.id });
+			toast.success(account.isActive ? 'Счет деактивирован' : 'Счет активирован', {
+				description: `Счет "${account.name}" ${account.isActive ? 'скрыт' : 'показан'}`,
+				duration: 3000,
+			});
+		} catch (error) {
+			console.error('Ошибка при изменении статуса счета:', error);
+			toast.error('Ошибка изменения статуса счета', {
+				description: getApiErrorMessage(error),
+				duration: 5000,
+			});
+		}
+	};
+
+	const handleDeleteAccount = async (account: Account) => {
+		try {
+			await deleteAccountMutation.mutateAsync({ id: account.id });
+			toast.success('Счет удален', {
+				description: `Счет "${account.name}" удален`,
+				duration: 3000,
+			});
+
+			// Логируем в историю
+			accountLogger.deleted(account.name);
+		} catch (error) {
+			console.error('Ошибка при удалении счета:', error);
+			toast.error('Ошибка удаления счета', {
+				description: getApiErrorMessage(error),
+				duration: 5000,
+			});
+		}
+	};
 
 	if (isLoading) {
 		return <AccountsSkeleton />;
@@ -44,7 +123,7 @@ const AccountsPageComponent = () => {
 					<p className="text-muted-foreground">Управление вашими счетами и кошельками</p>
 				</div>
 			</div>
-			<div className="flex items-center gap-2">
+			<div className="flex items-center justify-end gap-2">
 				<Button variant="outline" onClick={() => setShowBalances(!showBalances)}>
 					{showBalances ? <EyeOff className="h-4 w-4 mr-2" /> : <Eye className="h-4 w-4 mr-2" />}
 					{showBalances ? 'Скрыть' : 'Показать'} балансы
@@ -64,28 +143,7 @@ const AccountsPageComponent = () => {
 						<DialogHeader>
 							<DialogTitle>Создать счет</DialogTitle>
 						</DialogHeader>
-						<AccountForm
-							onSubmit={async data => {
-								try {
-									await createAccountMutation.mutateAsync(data);
-									toast.success('Счет создан успешно!', {
-										description: `Счет "${data.name}" добавлен`,
-										duration: 3000,
-									});
-
-									// Логируем в историю
-									accountLogger.created(data.name, data.type);
-									setIsCreateOpen(false);
-								} catch (error) {
-									console.error('Ошибка при создании счета:', error);
-									toast.error('Ошибка создания счета', {
-										description: 'Попробуйте еще раз или обратитесь в поддержку',
-										duration: 5000,
-									});
-								}
-							}}
-							onCancel={() => setIsCreateOpen(false)}
-						/>
+						<AccountForm onSubmit={handleCreateAccount} onCancel={() => setIsCreateOpen(false)} />
 					</DialogContent>
 				</Dialog>
 			</div>
@@ -185,49 +243,14 @@ const AccountsPageComponent = () => {
 												<Button variant="ghost" size="sm" onClick={() => setEditingId(account.id)}>
 													<Edit className="h-4 w-4" />
 												</Button>
-												<Button
-													variant="ghost"
-													size="sm"
-													onClick={async () => {
-														try {
-															await toggleAccountMutation.mutateAsync({ id: account.id });
-															toast.success(account.isActive ? 'Счет деактивирован' : 'Счет активирован', {
-																description: `Счет "${account.name}" ${account.isActive ? 'скрыт' : 'показан'}`,
-																duration: 3000,
-															});
-														} catch (error) {
-															console.error('Ошибка при изменении статуса счета:', error);
-															toast.error('Ошибка изменения статуса счета', {
-																description: 'Попробуйте еще раз или обратитесь в поддержку',
-																duration: 5000,
-															});
-														}
-													}}
-												>
+												<Button variant="ghost" size="sm" onClick={() => handleToggleAccount(account)}>
 													{account.isActive ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
 												</Button>
 												<Button
 													variant="ghost"
 													size="sm"
 													className="text-red-600"
-													onClick={async () => {
-														try {
-															await deleteAccountMutation.mutateAsync({ id: account.id });
-															toast.success('Счет удален', {
-																description: `Счет "${account.name}" удален`,
-																duration: 3000,
-															});
-
-															// Логируем в историю
-															accountLogger.deleted(account.name);
-														} catch (error) {
-															console.error('Ошибка при удалении счета:', error);
-															toast.error('Ошибка удаления счета', {
-																description: 'Попробуйте еще раз или обратитесь в поддержку',
-																duration: 5000,
-															});
-														}
-													}}
+													onClick={() => handleDeleteAccount(account)}
 												>
 													<Trash2 className="h-4 w-4" />
 												</Button>
@@ -250,25 +273,7 @@ const AccountsPageComponent = () => {
 					{editingId && (
 						<AccountForm
 							initial={accounts.find(account => account.id === editingId)}
-							onSubmit={async data => {
-								try {
-									await updateAccountMutation.mutateAsync({ id: editingId, ...data });
-									toast.success('Счет обновлен', {
-										description: `Счет "${data.name}" изменен`,
-										duration: 3000,
-									});
-
-									// Логируем в историю
-									accountLogger.updated(data.name);
-									setEditingId(null);
-								} catch (error) {
-									console.error('Ошибка при обновлении счета:', error);
-									toast.error('Ошибка обновления счета', {
-										description: 'Попробуйте еще раз или обратитесь в поддержку',
-										duration: 5000,
-									});
-								}
-							}}
+							onSubmit={(data: CreateAccountData) => handleUpdateAccount({ ...data, id: editingId })}
 							onCancel={() => setEditingId(null)}
 						/>
 					)}
