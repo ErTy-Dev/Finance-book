@@ -21,7 +21,7 @@ router.get('/', auth_1.authenticateToken, async (req, res, next) => {
             where.type = type;
         }
         if (search) {
-            where.OR = [{ title: { contains: search } }, { details: { contains: search } }];
+            where.OR = [{ title: { contains: search } }, { details: { contains: search } }, { type: { contains: search } }];
         }
         const [entries, total] = await Promise.all([
             prisma.history.findMany({

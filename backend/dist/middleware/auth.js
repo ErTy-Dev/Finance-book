@@ -14,7 +14,7 @@ const authenticateToken = async (req, res, next) => {
         if (!token) {
             res.status(401).json({
                 success: false,
-                error: 'Access token required'
+                error: 'Access token required',
             });
             return;
         }
@@ -26,13 +26,13 @@ const authenticateToken = async (req, res, next) => {
                 email: true,
                 name: true,
                 createdAt: true,
-                updatedAt: true
-            }
+                updatedAt: true,
+            },
         });
         if (!user) {
             res.status(401).json({
                 success: false,
-                error: 'Invalid token'
+                error: 'Invalid token',
             });
             return;
         }
@@ -41,10 +41,10 @@ const authenticateToken = async (req, res, next) => {
         return;
     }
     catch (error) {
-        console.error(error);
-        res.status(403).json({
+        console.error('Auth error:', error);
+        res.status(401).json({
             success: false,
-            error: 'Invalid token'
+            error: 'Invalid token',
         });
         return;
     }

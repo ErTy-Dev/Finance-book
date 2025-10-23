@@ -26,6 +26,19 @@ router.get('/', auth_1.authenticateToken, async (req, res, next) => {
     try {
         const userId = req.user.id;
         const { page = 1, limit = 20, sortBy = 'date', sortOrder = 'desc', type, dateFrom, dateTo, categoryId, accountId, amountMin, amountMax, search, } = req.query;
+        const parsedCategoryIds = req.query['categoryIds']
+            ? Array.isArray(req.query['categoryIds'])
+                ? req.query['categoryIds']
+                : [req.query['categoryIds']]
+            : undefined;
+        const parsedAccountIds = req.query['accountIds']
+            ? Array.isArray(req.query['accountIds'])
+                ? req.query['accountIds']
+                : [req.query['accountIds']]
+            : undefined;
+        const parsedTags = req.query['tags'] ? (Array.isArray(req.query['tags']) ? req.query['tags'] : [req.query['tags']]) : undefined;
+        const skip = (Number(page) - 1) * Number(limit);
+        const take = Number(limit);
         console.log('🔍 Transaction filters:', {
             dateFrom,
             dateTo,
@@ -33,20 +46,10 @@ router.get('/', auth_1.authenticateToken, async (req, res, next) => {
             categoryId,
             accountId,
             search,
+            parsedCategoryIds,
+            parsedAccountIds,
+            parsedTags,
         });
-        const parsedCategoryIds = req.query['categoryIds[]']
-            ? Array.isArray(req.query['categoryIds[]'])
-                ? req.query['categoryIds[]']
-                : [req.query['categoryIds[]']]
-            : undefined;
-        const parsedAccountIds = req.query['accountIds[]']
-            ? Array.isArray(req.query['accountIds[]'])
-                ? req.query['accountIds[]']
-                : [req.query['accountIds[]']]
-            : undefined;
-        const parsedTags = req.query['tags[]'] ? (Array.isArray(req.query['tags[]']) ? req.query['tags[]'] : [req.query['tags[]']]) : undefined;
-        const skip = (Number(page) - 1) * Number(limit);
-        const take = Number(limit);
         const where = {
             userId,
         };
@@ -90,9 +93,7 @@ router.get('/', auth_1.authenticateToken, async (req, res, next) => {
             console.log('📅 Final date filter:', dateFilter);
         }
         if (search) {
-            where.description = {
-                contains: search.toLowerCase(),
-            };
+            where.OR = [{ description: { contains: search } }, { type: { contains: search } }, { tags: { contains: `"${search}"` } }];
         }
         if (parsedTags && parsedTags.length > 0) {
             if (parsedTags.length === 1) {

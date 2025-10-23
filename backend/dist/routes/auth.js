@@ -15,24 +15,24 @@ router.post('/register', async (req, res, next) => {
         if (!name || !email || !password) {
             res.status(400).json({
                 success: false,
-                error: 'Name, email and password are required'
+                error: 'Name, email and password are required',
             });
             return;
         }
         if (password.length < 6) {
             res.status(400).json({
                 success: false,
-                error: 'Password must be at least 6 characters'
+                error: 'Password must be at least 6 characters',
             });
             return;
         }
         const existingUser = await prisma.user.findUnique({
-            where: { email }
+            where: { email },
         });
         if (existingUser) {
             res.status(400).json({
                 success: false,
-                error: 'User with this email already exists'
+                error: 'User with this email already exists',
             });
             return;
         }
@@ -41,25 +41,25 @@ router.post('/register', async (req, res, next) => {
             data: {
                 name,
                 email,
-                password: hashedPassword
+                password: hashedPassword,
             },
             select: {
                 id: true,
                 name: true,
                 email: true,
                 createdAt: true,
-                updatedAt: true
-            }
+                updatedAt: true,
+            },
         });
         const token = (0, jwt_1.generateToken)(user.id);
         const response = {
             user,
-            token
+            token,
         };
         res.status(201).json({
             success: true,
             data: response,
-            message: 'User registered successfully'
+            message: 'User registered successfully',
         });
         return;
     }
@@ -73,25 +73,25 @@ router.post('/login', async (req, res, next) => {
         if (!email || !password) {
             res.status(400).json({
                 success: false,
-                error: 'Email and password are required'
+                error: 'Email and password are required',
             });
             return;
         }
         const user = await prisma.user.findUnique({
-            where: { email }
+            where: { email },
         });
         if (!user) {
-            res.status(401).json({
+            res.status(400).json({
                 success: false,
-                error: 'Invalid email or password'
+                error: 'Invalid email or password',
             });
             return;
         }
         const isValidPassword = await (0, password_1.comparePassword)(password, user.password);
         if (!isValidPassword) {
-            res.status(401).json({
+            res.status(400).json({
                 success: false,
-                error: 'Invalid email or password'
+                error: 'Invalid email or password',
             });
             return;
         }
@@ -102,14 +102,14 @@ router.post('/login', async (req, res, next) => {
                 name: user.name,
                 email: user.email,
                 createdAt: user.createdAt,
-                updatedAt: user.updatedAt
+                updatedAt: user.updatedAt,
             },
-            token
+            token,
         };
         res.json({
             success: true,
             data: response,
-            message: 'Login successful'
+            message: 'Login successful',
         });
         return;
     }
@@ -124,7 +124,7 @@ router.get('/me', async (req, res, next) => {
         if (!token) {
             res.status(401).json({
                 success: false,
-                error: 'Access token required'
+                error: 'Access token required',
             });
             return;
         }
@@ -136,19 +136,19 @@ router.get('/me', async (req, res, next) => {
                 name: true,
                 email: true,
                 createdAt: true,
-                updatedAt: true
-            }
+                updatedAt: true,
+            },
         });
         if (!user) {
             res.status(404).json({
                 success: false,
-                error: 'User not found'
+                error: 'User not found',
             });
             return;
         }
         res.json({
             success: true,
-            data: user
+            data: user,
         });
         return;
     }
